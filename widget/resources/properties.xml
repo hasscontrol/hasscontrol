@@ -1,10 +1,23 @@
 <resources>
     <properties>
-        <property id="host" type="string">https://hassio.url</property>
+        <property id="host" type="string">https://homeassistant.local</property>
         <!-- <property id="port" type="number">443</property> -->
         <property id="accessToken" type="string"></property>
         <property id="scenes" type="string"></property>
-        <property id="group" type="string"></property>
+        <property id="group" type="string">Garmin</property>
+        <property id="refresh" type="boolean">false</property>
+        <property id="report_battery_id" type="string"></property>
+        <property id="additional_header_key" type="string"></property>
+        <property id="additional_header_value" type="string"></property>
+        <property id="closeAfterAction" type="boolean">false</property>
+        <property id="autoCloseSeconds" type="number">0</property>
+        <property id="useListView" type="boolean">false</property>
+        <property id="coloredIcons" type="boolean">false</property>
+        <!-- The three below only apply to high-memory devices (see README, "Low-memory devices"). -->
+        <!-- 0 = off, 1 = yes/no question, 2 = PIN (LockConfirm.MODE_*) -->
+        <property id="lockConfirmation" type="number">0</property>
+        <property id="lockPin" type="string"></property>
+        <property id="wifiLteExecution" type="boolean">false</property>
     </properties>
 
     <strings>
@@ -13,6 +26,21 @@
        <string id="access_token">Long-lived access token (optional)</string>
        <string id="scenes_title">Scenes: (scene1,scene2,scene3)</string>
        <string id="group_title">Group: (Group used for importing entities)</string>
+       <string id="refresh_title">Refresh on show (uses more battery and network)</string>
+       <string id="report_battery_title">Entity ID to report battery level on startup (off if empty)</string>
+       <string id="additional_header_key_title">Additional HTTP(S) Header - Key</string>
+       <string id="additional_header_value_title">Additional HTTP(S) Header - Value</string>
+       <string id="closeAfterAction_title">Close App after successful action</string>
+       <string id="autoCloseSeconds_title">Auto-close after inactivity (seconds, 0=off)</string>
+       <string id="useListView_title">Use list view style (3-row list instead of classic card)</string>
+       <string id="coloredIcons_title">Colored icons (Home Assistant state colors)</string>
+       <string id="lockConfirmation_title">Confirm before locking/unlocking a lock (not on low-memory watches)</string>
+       <string id="lockConfirmation_off">Off</string>
+       <string id="lockConfirmation_yesNo">Yes/no question</string>
+       <string id="lockConfirmation_pin">PIN</string>
+       <string id="lockPin_title">Lock PIN (4 digits) (not on low-memory watches)</string>
+       <string id="lockPin_error">The PIN must be exactly 4 digits (0-9)</string>
+       <string id="wifiLteExecution_title">Send actions over Wi-Fi/LTE when the phone is not connected (watches with the sync API only; not on low-memory watches)</string>
     </strings>
 
     <settings>
@@ -30,6 +58,43 @@
         </setting>
         <setting propertyKey="@Properties.group" title="@Strings.group_title">
             <settingConfig type="alphaNumeric" />
+        </setting>
+        <setting propertyKey="@Properties.refresh" title="@Strings.refresh_title">
+            <settingConfig type="boolean" />
+        </setting>
+        <setting propertyKey="@Properties.report_battery_id" title="@Strings.report_battery_title">
+            <settingConfig type="alphaNumeric" />
+        </setting>
+        <setting propertyKey="@Properties.additional_header_key" title="@Strings.additional_header_key_title">
+            <settingConfig type="alphaNumeric" />
+        </setting>
+        <setting propertyKey="@Properties.additional_header_value" title="@Strings.additional_header_value_title">
+            <settingConfig type="alphaNumeric" />
+        </setting>
+        <setting propertyKey="@Properties.closeAfterAction" title="@Strings.closeAfterAction_title">
+            <settingConfig type="boolean" />
+        </setting>
+        <setting propertyKey="@Properties.autoCloseSeconds" title="@Strings.autoCloseSeconds_title">
+            <settingConfig type="numeric" min="0" max="300" />
+        </setting>
+        <setting propertyKey="@Properties.useListView" title="@Strings.useListView_title">
+            <settingConfig type="boolean" />
+        </setting>
+        <setting propertyKey="@Properties.coloredIcons" title="@Strings.coloredIcons_title">
+            <settingConfig type="boolean" />
+        </setting>
+        <setting propertyKey="@Properties.lockConfirmation" title="@Strings.lockConfirmation_title">
+            <settingConfig type="list">
+                <listEntry value="0">@Strings.lockConfirmation_off</listEntry>
+                <listEntry value="1">@Strings.lockConfirmation_yesNo</listEntry>
+                <listEntry value="2">@Strings.lockConfirmation_pin</listEntry>
+            </settingConfig>
+        </setting>
+        <setting propertyKey="@Properties.lockPin" title="@Strings.lockPin_title">
+            <settingConfig type="password" maxLength="4" errorMessage="@Strings.lockPin_error" />
+        </setting>
+        <setting propertyKey="@Properties.wifiLteExecution" title="@Strings.wifiLteExecution_title">
+            <settingConfig type="boolean" />
         </setting>
     </settings>
 </resources>

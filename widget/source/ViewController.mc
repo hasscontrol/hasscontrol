@@ -1,8 +1,9 @@
 using Toybox.WatchUi as Ui;
-using Toybox.Timer;
+using Toybox.Application as App;
 using Toybox.Time;
 
 using Hass;
+using Utils;
 
 class ViewController {
   hidden var _currentView;
@@ -12,60 +13,162 @@ class ViewController {
   hidden var _loginView;
   hidden var _loginDelegate;
   hidden var _loaderActive;
-  hidden var _loaderTimer;
   hidden var _sceneController;
 
   function initialize() {
-    _loaderView = new ProgressView();
-    _errorView = new ErrorView();
-    _errorDelegate = new ErrorDelegate();
-    _loginView = new LoginView();
-    _loginDelegate = new LoginDelegate();
     _loaderActive = null;
-    _loaderTimer = new Timer.Timer();
+  }
+
+  // The progress, error and login views are built on first use. Allocating all
+  // five eagerly cost 1360 bytes - measured at startup on Instinct 2X, where
+  // the whole heap is about 11 KB - and a session that neither errors nor logs
+  // in never needs four of them.
+  hidden function loaderView() {
+    if (_loaderView == null) {
+      _loaderView = new ProgressView();
+    }
+    return _loaderView;
+  }
+
+  hidden function errorView() {
+    if (_errorView == null) {
+      _errorView = new ErrorView();
+      _errorDelegate = new ErrorDelegate();
+    }
+    return _errorView;
+  }
+
+  hidden function loginView() {
+    if (_loginView == null) {
+      _loginView = new LoginView();
+      _loginDelegate = new LoginDelegate();
+    }
+    return _loginView;
+  }
+
+  // Null-safe: a view that was never built cannot be on screen.
+  hidden function isErrorActive() {
+    return _errorView != null && _errorView.isActive();
+  }
+
+  hidden function isLoginActive() {
+    return _loginView != null && _loginView.isActive();
   }
 
 
   // TODO:
-  // Delay för att stänga loader
-  // vad händer om användaren stänger loader innan appen stänger loader?
+  // Delay to close the loader
+  // What happens if the user closes the loader before the app closes the loader?
 
 
   // Since the progress bar is not a normal view,
   // We need to work around that it doesnt have onHide and onShow
   function isShowingLoader() {
-    return _loaderActive != null && !_errorView.isActive() && !_loginView.isActive();
+    return _loaderActive != null && !isErrorActive() && !isLoginActive();
   }
 
-  function getSceneView() {
-    var controller = new EntityListController(
-      [Hass.TYPE_SCENE]
-    );
+  // Returns true when the "useListView" setting is enabled, selecting the
+  // 3-row list view instead of the classic single-card view.
+  function useListEntityView() {
+    return Utils.getProperty("useListView", false);
+  }
+
+  // Rebuilds the entity view matching the configured start view in the
+  // currently selected style (list or classic) and switches to it.
+  // Used to apply a changed "useListView" setting immediately.
+  function switchCurrentEntityView() {
+    var startView = App.getApp().getStartView();
+
+    if (startView.equals(HassControlApp.SCENES_VIEW)) {
+      switchSceneView();
+    } else if (startView.equals(HassControlApp.ENTITIES_SCENES_VIEW)) {
+      switchEntitySceneView();
+    } else {
+      switchEntityView();
+    }
+  }
+
+  // Builds the [view, delegate] pair for the given entity types, honoring the
+  // "useListView" setting: EntityListView (list) or EntityCardView (classic).
+  (:fullmem)
+  hidden function buildEntityView(types) {
+    var controller = new EntityListController(types);
+    var view = useListEntityView()
+      ? new EntityListView(controller)
+      : new EntityCardView(controller);
 
     return [
-      new EntityListView(controller),
+      view,
       new EntityListDelegate(controller)
     ];
   }
 
+  // Lean build (64 KB widget devices): EntityListView is not compiled in, so
+  // the classic card is the only style available and "useListView" is ignored.
+  (:lowmem)
+  hidden function buildEntityView(types) {
+    var controller = new EntityListController(types);
+
+    return [
+      new EntityCardView(controller),
+      new EntityListDelegate(controller)
+    ];
+  }
+
+  function getSceneView() {
+    return buildEntityView(
+      [Hass.TYPE_SCENE]
+    );
+  }
+
   function getEntityView() {
-    var controller = new EntityListController(
+    return buildEntityView(
       [
         Hass.TYPE_LIGHT,
         Hass.TYPE_SWITCH,
+        Hass.TYPE_VALVE,
         Hass.TYPE_AUTOMATION,
         Hass.TYPE_SCRIPT,
         Hass.TYPE_LOCK,
         Hass.TYPE_COVER,
+        Hass.TYPE_FAN,
         Hass.TYPE_BINARY_SENSOR,
-        Hass.TYPE_INPUT_BOOLEAN
+        Hass.TYPE_INPUT_BOOLEAN,
+        Hass.TYPE_BUTTON,
+        Hass.TYPE_INPUT_BUTTON,
+        Hass.TYPE_SENSOR,
+        Hass.TYPE_SELECT,
+        Hass.TYPE_INPUT_NUMBER,
+        Hass.TYPE_DATETIME,
+        Hass.TYPE_GROUP
       ]
     );
+  }
 
-    return [
-      new EntityListView(controller),
-      new EntityListDelegate(controller)
-    ];
+  function getEntitySceneView()
+  {
+    return buildEntityView(
+      [
+        Hass.TYPE_SCENE,
+        Hass.TYPE_LIGHT,
+        Hass.TYPE_SWITCH,
+        Hass.TYPE_VALVE,
+        Hass.TYPE_AUTOMATION,
+        Hass.TYPE_SCRIPT,
+        Hass.TYPE_LOCK,
+        Hass.TYPE_COVER,
+        Hass.TYPE_FAN,
+        Hass.TYPE_BINARY_SENSOR,
+        Hass.TYPE_INPUT_BOOLEAN,
+        Hass.TYPE_BUTTON,
+        Hass.TYPE_INPUT_BUTTON,
+        Hass.TYPE_SENSOR,
+        Hass.TYPE_SELECT,
+        Hass.TYPE_INPUT_NUMBER,
+        Hass.TYPE_DATETIME,
+        Hass.TYPE_GROUP
+      ]
+    );
   }
 
   function pushSceneView() {
@@ -108,30 +211,63 @@ class ViewController {
     );
   }
 
+  function pushEntityScenesView() {
+    var view = getEntitySceneView();
+
+    Ui.pushView(
+      view[0],
+      view[1],
+      Ui.SLIDE_IMMEDIATE
+    );
+  }
+
+  function switchEntitySceneView() {
+    var view = getEntitySceneView();
+
+    Ui.switchToView(
+      view[0],
+      view[1],
+      Ui.SLIDE_IMMEDIATE
+    );
+  }
+
   function showLoginView(show) {
-    System.println("Show login? " + show);
-    if (!_loginView.isActive() && show == true) {
-      Ui.pushView(_loginView, _loginDelegate, Ui.SLIDE_IMMEDIATE);
+    Utils.debugLog("Show login? ", show, null);
+    if (!isLoginActive() && show == true) {
+      Ui.pushView(loginView(), _loginDelegate, Ui.SLIDE_IMMEDIATE);
 
       Ui.requestUpdate();
     }
 
-    if (_loginView.isActive() && show == false) {
+    if (isLoginActive() && show == false) {
       Ui.popView(Ui.SLIDE_IMMEDIATE);
 
       Ui.requestUpdate();
     }
 
   }
- 
+
+  // Every loader gets a delegate whose back goes through
+  // loaderDismissedByBack(), so that _loaderActive never outlives it - see
+  // LoaderDelegate.
   function showLoader(text) {
+    showLoaderWithDelegate(text, new LoaderDelegate());
+  }
+
+  // `delegate` handles input on the loader: showLoader()'s LoaderDelegate,
+  // or ConnectionWait's own. Either calls loaderDismissedByBack() on back.
+  function showLoaderWithDelegate(text, delegate) {
+    // A delayed removal still pending belongs to the previous loader - left
+    // to run it would close this one before its request has completed.
+    Scheduler.cancel(:loader);
+
     if (isShowingLoader()) {
       Ui.popView(Ui.SLIDE_IMMEDIATE);
     }
 
-    _loaderView.setDisplayString(text);
+    loaderView().setDisplayString(text);
 
-    Ui.pushView(_loaderView, null, Ui.SLIDE_BLINK);
+    Ui.pushView(_loaderView, delegate, Ui.SLIDE_BLINK);
 
     _loaderActive = Time.now();
 
@@ -143,7 +279,9 @@ class ViewController {
     if (isShowingLoader()) {
       // if loader is about to close too soon, we need to delay it
       if (Time.now().add(new Time.Duration(-1)).lessThan(_loaderActive)) {
-        _loaderTimer.start(method(:removeLoader), 500, false);
+        // Keyed: calling this again while a removal is pending moves that
+        // removal instead of starting a second timer (issue #101).
+        Scheduler.schedule(:loader, method(:removeLoader), 500);
         return;
       }
 
@@ -154,10 +292,25 @@ class ViewController {
   }
 
   function removeLoaderImmediate() {
+    Scheduler.cancel(:loader);
+
     if (isShowingLoader()) {
       Ui.popView(Ui.SLIDE_BLINK);
     }
 
+    _loaderActive = null;
+  }
+
+  // Back on a loader, as seen by its delegate (LoaderDelegate, or
+  // ConnectionWait's). The system pops the Ui.ProgressBar on back by itself
+  // - verified in the simulator: it did so even with a delegate whose
+  // onBack() returned true, and a pop of our own on top of it took the view
+  // beneath as well, closing the widget from the launch wait. So this only
+  // brings the bookkeeping in step; the delegates return false, which lets
+  // the system pop the bar wherever it does not do so unasked. On both
+  // tiers, as every loader has such a delegate.
+  function loaderDismissedByBack() {
+    Scheduler.cancel(:loader);
     _loaderActive = null;
   }
 
@@ -185,20 +338,20 @@ class ViewController {
       message = error;
     }
 
-    if (_errorView.isActive()) {
+    if (isErrorActive()) {
       Ui.popView(Ui.SLIDE_IMMEDIATE);
     }
 
-    _errorView.setMessage(message);
+    errorView().setMessage(message);
 
     Ui.pushView(_errorView, _errorDelegate, Ui.SLIDE_IMMEDIATE);
 
-    System.println(error);
+    Utils.debugLog(error, null, null);
     Ui.requestUpdate();
   }
 
   function removeError() {
-    if (_errorView.isActive()) {
+    if (isErrorActive()) {
       Ui.popView(Ui.SLIDE_IMMEDIATE);
     }
   }
